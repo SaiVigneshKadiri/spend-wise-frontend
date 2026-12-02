@@ -8,6 +8,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/constants/expense_categories.dart';
 import '../../core/network/api_client.dart';
 import '../../core/network/app_providers.dart';
+import '../../core/utils/clock.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/sw_ui.dart';
 import '../home/admin_user_picker.dart';
@@ -375,7 +376,7 @@ class _ExpenseListState extends ConsumerState<_ExpenseList> {
       0,
       (sum, row) => sum + (double.tryParse('${row['amount']}') ?? 0),
     );
-    final entries = _groupByDay(filtered);
+    final entries = _groupByDay(filtered, ref.read(clockProvider)());
 
     return CustomScrollView(
       slivers: [
@@ -543,11 +544,11 @@ class _ExpenseListState extends ConsumerState<_ExpenseList> {
       DateTime.tryParse('${row['expenseDateTime']}') ?? DateTime(1970);
 
   /// Flattens sorted rows into day-header strings and rows, in display order.
-  static List<Object> _groupByDay(List<Map> rows) {
+  static List<Object> _groupByDay(List<Map> rows, DateTime now) {
     final out = <Object>[];
     String? current;
     for (final row in rows) {
-      final label = _dayLabel(row['expenseDateTime']);
+      final label = _dayLabel(row['expenseDateTime'], now);
       if (label != current) {
         out.add(label);
         current = label;
@@ -557,10 +558,9 @@ class _ExpenseListState extends ConsumerState<_ExpenseList> {
     return out;
   }
 
-  static String _dayLabel(Object? value) {
+  static String _dayLabel(Object? value, DateTime now) {
     final date = DateTime.tryParse('$value')?.toLocal();
     if (date == null) return formatDate(value);
-    final now = DateTime.now();
     final day = DateTime(date.year, date.month, date.day);
     final today = DateTime(now.year, now.month, now.day);
     if (day == today) return 'Today';
@@ -928,11 +928,13 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
     if (!confirmedDuplicate && widget.expense == null) {
       late final List<dynamic> existing;
       try {
-        existing = widget.adminMode
-            ? await ref
-                .read(adminUserExpensesProvider(widget.adminUserId!).future)
-            // Unfiltered on purpose: a duplicate outside the current search or date range must still be found.
-            : await ref.read(apiClientProvider).getList('/users/me/expenses');
+        // Only that day's expenses: fast on slow links, and ignores the list's search and date filters.
+        existing = await ref.read(apiClientProvider).getList(
+              widget.adminMode
+                  ? '/admin/users/${widget.adminUserId}/expenses'
+                  : '/users/me/expenses',
+              queryParameters: expenseQuery(ExpenseDateRange(_date, _date), ''),
+            );
       } on DioException catch (error) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -1010,6 +1012,8 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
           await api.put('/users/me/expenses/${current['id']}', data: body);
         }
       }
+      // Close first: the expense is already saved, so nothing after this may keep the sheet open.
+      if (mounted) Navigator.pop(context);
       if (widget.adminMode) {
         ref.invalidate(adminUserExpensesProvider(widget.adminUserId!));
         ref.invalidate(adminAnalyticsProvider);
@@ -1021,7 +1025,6 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
         ref.invalidate(analyticsProvider);
       }
       ref.invalidate(adminDashboardProvider);
-      if (mounted) Navigator.pop(context);
     } on DioException catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

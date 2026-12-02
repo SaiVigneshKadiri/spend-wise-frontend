@@ -165,7 +165,7 @@ class _ProfileCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: AppColors.ink,
+        color: AppColors.primary,
         borderRadius: BorderRadius.circular(22),
       ),
       child: Column(
@@ -178,14 +178,14 @@ class _ProfileCard extends StatelessWidget {
                 height: 56,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: AppColors.primary,
+                  color: AppColors.primarySoft,
                   shape: BoxShape.circle,
                   border: Border.all(
                       color: AppColors.surface.withValues(alpha: 0.4), width: 2),
                 ),
                 child: Text(initial,
                     style: const TextStyle(
-                        color: AppColors.surface,
+                        color: AppColors.primary,
                         fontSize: 20,
                         fontWeight: FontWeight.w800)),
               ),

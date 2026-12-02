@@ -149,7 +149,7 @@ class _OverviewHero extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: AppColors.ink,
+        color: AppColors.primary,
         borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
